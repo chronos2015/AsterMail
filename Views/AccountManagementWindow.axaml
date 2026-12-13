@@ -1,0 +1,79 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AsterMail.ViewModels"
+        xmlns:models="using:AsterMail.Models"
+        x:Class="AsterMail.Views.AccountManagementWindow"
+        x:DataType="vm:AccountManagementViewModel"
+        Width="900" Height="680" MinWidth="780" MinHeight="580"
+        WindowStartupLocation="CenterOwner" Title="IMAPアカウント設定">
+
+    <Grid RowDefinitions="*,Auto,Auto" Margin="18" RowSpacing="12">
+        <Grid ColumnDefinitions="250,*" ColumnSpacing="14">
+            <Border Grid.Column="0" Padding="12" CornerRadius="8"
+                    Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Text="アカウント" FontSize="17" FontWeight="SemiBold" />
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:MailAccount">
+                                <StackPanel Margin="2,5" Spacing="2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding EmailAddress}" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Grid.Row="2" Content="新しいアカウント" Command="{Binding AddAccountCommand}" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Padding="14" CornerRadius="8"
+                    Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                <ScrollViewer>
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="アカウント情報" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="表示名" />
+                        <TextBox Text="{Binding AccountName, Mode=TwoWay}" />
+                        <TextBlock Text="メールアドレス" />
+                        <TextBox Text="{Binding EmailAddress, Mode=TwoWay}" />
+                        <TextBlock Text="IMAPサーバー" />
+                        <TextBox Text="{Binding ImapHost, Mode=TwoWay}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <StackPanel>
+                                <TextBlock Text="ポート（SSL/TLS: 993 / STARTTLS: 143）" />
+                                <NumericUpDown Minimum="1" Maximum="65535"
+                                               Value="{Binding ImapPort, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="暗号化" />
+                                <ComboBox ItemsSource="{Binding SecurityOptions}"
+                                          SelectedItem="{Binding SelectedSecurityChoice, Mode=TwoWay}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ImapSecurityChoice">
+                                            <TextBlock Text="{Binding DisplayName}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="ユーザー名" />
+                        <TextBox Text="{Binding Username, Mode=TwoWay}" />
+                        <TextBlock Text="パスワード（変更時のみ入力）" />
+                        <TextBox PasswordChar="●" Text="{Binding Password, Mode=TwoWay}" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,6,0,0">
+                            <Button Content="接続テスト" Command="{Binding TestConnectionCommand}"
+                                    IsEnabled="{Binding !IsBusy}" />
+                            <Button Grid.Column="1" Content="保存" Command="{Binding SaveAccountCommand}" />
+                            <Button Grid.Column="2" Content="削除" Click="DeleteAccount_Click"
+                                    IsEnabled="{Binding HasSelectedAccount}" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <TextBlock Grid.Row="1" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+        <Button Grid.Row="2" Content="閉じる" HorizontalAlignment="Right" Click="Close_Click" />
+    </Grid>
+</Window>

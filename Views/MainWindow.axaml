@@ -2,122 +2,80 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:AsterMail.ViewModels"
         xmlns:models="using:AsterMail.Models"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1180" d:DesignHeight="760"
         x:Class="AsterMail.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
+        x:DataType="vm:MailListViewModel"
         Width="1180" Height="760" MinWidth="900" MinHeight="620"
-        Title="AsterMail - アドレス帳">
-
-    <Design.DataContext>
-        <vm:MainViewModel />
-    </Design.DataContext>
+        Title="AsterMail - メール一覧">
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="14">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <StackPanel Spacing="3">
-                <TextBlock Text="アドレス帳" FontSize="26" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding RootPath}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="メール一覧" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Text="メール本文・添付ファイルは端末に保存しません。"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
             </StackPanel>
-            <Button Grid.Column="1" Content="保存先を変更" Click="ChangeRootFolder_Click"
+            <Button Grid.Column="1" Content="アドレス帳" Click="OpenAddressBook_Click"
                     VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="アカウント設定" Click="OpenAccountManagement_Click"
+                    VerticalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
+            <Button Grid.Column="3" Content="{Binding VaultButtonText}" Click="ToggleVault_Click"
+                    VerticalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="250,*" ColumnSpacing="14">
+        <Grid Grid.Row="1" ColumnDefinitions="260,*" ColumnSpacing="14">
             <Border Grid.Column="0" Padding="14" CornerRadius="8"
                     Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
-                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
-                    <TextBlock Text="フォルダー" FontSize="17" FontWeight="SemiBold" />
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}">
+                <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
+                    <TextBlock Text="メールアカウント" FontSize="17" FontWeight="SemiBold" />
+                    <ComboBox Grid.Row="1" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:MailAccount">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Row="2" Content="フォルダーを更新"
+                            Command="{Binding RefreshFoldersCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <ListBox Grid.Row="3" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:ContactFolder">
-                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                            <DataTemplate x:DataType="models:MailFolder">
+                                <TextBlock Text="{Binding FullName}" TextTrimming="CharacterEllipsis"
+                                           Margin="2,4" />
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBox Grid.Row="2" PlaceholderText="フォルダー名" Text="{Binding FolderName, Mode=TwoWay}" />
-                    <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="6" RowDefinitions="Auto,Auto" RowSpacing="6">
-                        <Button Content="新規" Command="{Binding CreateFolderCommand}" />
-                        <Button Grid.Column="1" Content="名前変更" Command="{Binding RenameFolderCommand}" />
-                        <Button Grid.Row="1" Grid.ColumnSpan="2" Content="空フォルダーを削除"
-                                Command="{Binding DeleteFolderCommand}" />
-                    </Grid>
                 </Grid>
             </Border>
 
-            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-                    <TextBox PlaceholderText="名前・メールアドレス・電話番号で検索"
-                             Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <Button Grid.Column="1" Content="新しい連絡先" Command="{Binding AddContactCommand}" />
-                    <Button Grid.Column="2" Content="VCFをインポート" Click="ImportContacts_Click" />
-                    <Button Grid.Column="3" Content="VCFをエクスポート" Click="ExportContact_Click" />
-                    <Button Grid.Column="4" Content="再読み込み" Command="{Binding ReloadAddressBookCommand}" />
-                </Grid>
-
-                <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14">
-                    <Border Grid.Column="0" Padding="12" CornerRadius="8"
-                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
-                        <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                            <TextBlock Text="{Binding Contacts.Count, StringFormat='連絡先 ({0})'}"
-                                       FontSize="16" FontWeight="SemiBold" />
-                            <ListBox Grid.Row="1" ItemsSource="{Binding Contacts}"
-                                     SelectedItem="{Binding SelectedContact}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="models:AddressBookContact">
-                                        <StackPanel Spacing="2" Margin="2,5">
-                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding EmailAddresses}"
-                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Grid>
-                    </Border>
-
-                    <Border Grid.Column="1" Padding="16" CornerRadius="8"
-                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
-                        <ScrollViewer>
-                            <StackPanel Spacing="9" IsVisible="{Binding IsEditingContact}">
-                                <TextBlock Text="連絡先の詳細" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="名前 *" />
-                                <TextBox Text="{Binding ContactName, Mode=TwoWay}" />
-                                <TextBlock Text="メールアドレス（複数は改行区切り）" />
-                                <TextBox Text="{Binding EmailAddresses, Mode=TwoWay}" AcceptsReturn="True"
-                                         TextWrapping="Wrap" MinHeight="54" />
-                                <TextBlock Text="電話番号（複数は改行区切り）" />
-                                <TextBox Text="{Binding PhoneNumbers, Mode=TwoWay}" AcceptsReturn="True"
-                                         TextWrapping="Wrap" MinHeight="54" />
-                                <TextBlock Text="会社・組織（読み取り専用）" />
-                                <TextBox Text="{Binding Organization}" IsReadOnly="True" />
-                                <TextBlock Text="役職（複数は改行区切り）" />
-                                <TextBox Text="{Binding Title, Mode=TwoWay}" AcceptsReturn="True"
-                                         TextWrapping="Wrap" MinHeight="48" />
-                                <TextBlock Text="メモ（複数は改行区切り）" />
-                                <TextBox Text="{Binding Notes, Mode=TwoWay}" AcceptsReturn="True"
-                                         TextWrapping="Wrap" MinHeight="70" />
-                                <TextBlock Text="保存先フォルダー" />
-                                <ComboBox ItemsSource="{Binding TargetFolders}" SelectedItem="{Binding TargetFolder}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:ContactFolder">
-                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,6,0,0">
-                                    <Button Content="保存" Command="{Binding SaveContactCommand}" />
-                                    <Button Grid.Column="1" Content="削除" Click="DeleteContact_Click"
-                                            IsEnabled="{Binding HasSelectedContact}" />
+            <Border Grid.Column="1" Padding="14" CornerRadius="8"
+                    Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding SelectedFolder.FullName, FallbackValue='メール'}"
+                                   FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="一覧を更新"
+                                Command="{Binding RefreshMessagesCommand}" IsEnabled="{Binding !IsBusy}" />
+                    </Grid>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Messages}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:MailMessageSummary">
+                                <Grid ColumnDefinitions="150,*,2*" RowDefinitions="Auto,Auto"
+                                      ColumnSpacing="12" RowSpacing="3" Margin="4,7">
+                                    <TextBlock Grid.RowSpan="2" Text="{Binding Date, StringFormat='{}{0:g}'}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Sender}"
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1"
+                                               Text="{Binding UniqueId, StringFormat='UID {0}'}"
+                                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="2" Grid.RowSpan="2" Text="{Binding Subject}"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </Grid>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
-            </Grid>
+            </Border>
         </Grid>
 
         <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" TextWrapping="Wrap"

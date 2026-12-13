@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AsterMail.Views.VaultAccessWindow"
+        Width="440" Height="340" MinWidth="440" MinHeight="340"
+        MaxWidth="440" MaxHeight="340" CanResize="False"
+        WindowStartupLocation="CenterOwner" Title="パスワード保管庫">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="22" RowSpacing="10">
+        <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Text="マスターパスワード" />
+        <TextBox x:Name="MasterPasswordBox" Grid.Row="2" PasswordChar="●" />
+        <StackPanel x:Name="ConfirmationPanel" Grid.Row="3" Spacing="6">
+            <TextBlock Text="確認のため、もう一度入力してください" />
+            <TextBox x:Name="ConfirmPasswordBox" PasswordChar="●" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" Grid.Row="4" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="キャンセル" IsCancel="True" Click="Cancel_Click" />
+            <Button x:Name="SubmitButton" IsDefault="True" Click="Submit_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

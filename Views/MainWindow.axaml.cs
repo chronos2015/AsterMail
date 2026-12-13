@@ -1,175 +1,85 @@
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
+using AsterMail.Services;
 using AsterMail.ViewModels;
 
 namespace AsterMail.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly FilePickerFileType VCardFileType = new("vCard files")
-    {
-        Patterns = ["*.vcf"],
-    };
+    private readonly CredentialVault _credentialVault;
+    private readonly ImapMailService _imapMailService;
+    private readonly MailListViewModel _viewModel;
 
     public MainWindow()
     {
         InitializeComponent();
-    }
-
-    private async void ChangeRootFolder_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel)
+        _credentialVault = new CredentialVault();
+        _imapMailService = new ImapMailService();
+        _viewModel = new MailListViewModel(_credentialVault, _imapMailService);
+        DataContext = _viewModel;
+        Closed += (_, _) =>
         {
-            return;
-        }
-
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "アドレス帳の保存先を選択",
-            AllowMultiple = false,
-        });
-
-        if (folders.Count == 0)
-        {
-            return;
-        }
-
-        if (!folders[0].Path.IsFile)
-        {
-            viewModel.StatusMessage = "この保存先はローカルフォルダーではありません。";
-            return;
-        }
-
-        viewModel.SetRootPath(folders[0].Path.LocalPath);
-    }
-
-    private async void ImportContacts_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel)
-        {
-            return;
-        }
-
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "インポートするVCFファイルを選択",
-            AllowMultiple = true,
-            FileTypeFilter = [VCardFileType],
-        });
-
-        if (files.Count == 0)
-        {
-            return;
-        }
-
-        if (files.Any(file => !file.Path.IsFile))
-        {
-            viewModel.StatusMessage = "ローカルに保存されたVCFファイルを選択してください。";
-            return;
-        }
-
-        viewModel.ImportFiles(files.Select(file => file.Path.LocalPath));
-    }
-
-    private async void ExportContact_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel || viewModel.SelectedContact is null)
-        {
-            if (DataContext is MainViewModel currentViewModel)
-            {
-                currentViewModel.StatusMessage = "エクスポートする連絡先を選択してください。";
-            }
-
-            return;
-        }
-
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "VCFファイルにエクスポート",
-            SuggestedFileName = $"{GetSafeFileName(viewModel.SelectedContact.DisplayName)}.vcf",
-            DefaultExtension = "vcf",
-            FileTypeChoices = [VCardFileType],
-        });
-
-        if (file is null)
-        {
-            return;
-        }
-
-        if (!file.Path.IsFile)
-        {
-            viewModel.StatusMessage = "VCFファイルはローカルに保存してください。";
-            return;
-        }
-
-        viewModel.ExportSelectedContact(file.Path.LocalPath);
-    }
-
-    private async void DeleteContact_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel || viewModel.SelectedContact is null)
-        {
-            return;
-        }
-
-        var confirmed = await ConfirmAsync(
-            "連絡先の削除",
-            $"「{viewModel.SelectedContact.DisplayName}」を削除します。この操作は元に戻せません。");
-        if (confirmed)
-        {
-            viewModel.DeleteSelectedContact();
-        }
-    }
-
-    private async Task<bool> ConfirmAsync(string title, string message)
-    {
-        var dialog = new Window
-        {
-            Title = title,
-            Width = 420,
-            Height = 170,
-            MinWidth = 420,
-            MinHeight = 170,
-            MaxWidth = 420,
-            MaxHeight = 170,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(20),
-                Spacing = 18,
-                Children =
-                {
-                    new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    new StackPanel
-                    {
-                        Orientation = Avalonia.Layout.Orientation.Horizontal,
-                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                        Spacing = 8,
-                        Children =
-                        {
-                            new Button { Content = "キャンセル", IsCancel = true },
-                            new Button { Content = "削除", IsDefault = true },
-                        },
-                    },
-                },
-            },
+            _credentialVault.Lock();
+            _viewModel.ReloadAccounts();
         };
-
-        var buttons = (StackPanel)((StackPanel)dialog.Content!).Children[1]!;
-        ((Button)buttons.Children[0]!).Click += (_, _) => dialog.Close(false);
-        ((Button)buttons.Children[1]!).Click += (_, _) => dialog.Close(true);
-        return await dialog.ShowDialog<bool>(this);
     }
 
-    private static string GetSafeFileName(string name)
+    private async void OpenAddressBook_Click(object? sender, RoutedEventArgs e)
     {
-        var invalidCharacters = Path.GetInvalidFileNameChars();
-        var safeName = new string(name.Where(character => !invalidCharacters.Contains(character)).ToArray());
-        return string.IsNullOrWhiteSpace(safeName) ? "contact" : safeName;
+        var window = new AddressBookWindow
+        {
+            DataContext = new MainViewModel(),
+        };
+        await window.ShowDialog(this);
+    }
+
+    private async void OpenAccountManagement_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!await EnsureVaultUnlockedAsync())
+        {
+            return;
+        }
+
+        var window = new AccountManagementWindow
+        {
+            DataContext = new AccountManagementViewModel(_credentialVault, _imapMailService),
+        };
+        await window.ShowDialog(this);
+        _viewModel.ReloadAccounts();
+    }
+
+    private async void ToggleVault_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_credentialVault.IsUnlocked)
+        {
+            _credentialVault.Lock();
+            _viewModel.ReloadAccounts();
+            _viewModel.NotifyVaultStateChanged();
+            _viewModel.StatusMessage = "パスワード保管庫をロックしました。";
+            return;
+        }
+
+        await EnsureVaultUnlockedAsync();
+        _viewModel.NotifyVaultStateChanged();
+    }
+
+    private async Task<bool> EnsureVaultUnlockedAsync()
+    {
+        if (_credentialVault.IsUnlocked)
+        {
+            return true;
+        }
+
+        var window = new VaultAccessWindow(_credentialVault);
+        var unlocked = await window.ShowDialog<bool>(this);
+        if (unlocked)
+        {
+            _viewModel.ReloadAccounts();
+            _viewModel.NotifyVaultStateChanged();
+            _viewModel.StatusMessage = "パスワード保管庫を解除しました。";
+        }
+
+        return unlocked;
     }
 }
